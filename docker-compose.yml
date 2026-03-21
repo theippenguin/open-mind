@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: openmind-postgres
+    environment:
+      POSTGRES_DB: openmind
+      POSTGRES_USER: openmind
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    ports:
+      - "5433:5432"
+    volumes:
+      - /mnt/user/appdata/open-mind/postgres:/var/lib/postgresql/data
+      - ./drizzle/0000_initial_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+      - ./drizzle/0001_extensions.sql:/docker-entrypoint-initdb.d/02-extensions.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openmind"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  mcp-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: openmind-mcp
+    ports:
+      - "3100:3100"
+    environment:
+      PORT: 3100
+      DATABASE_URL: postgresql://openmind:${POSTGRES_PASSWORD:-changeme}@postgres:5432/openmind
+      API_KEY: ${API_KEY:-changeme-generate-with-openssl-rand-hex-32}
+
+      # Embedding provider: ollama | openai | openrouter
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-ollama}
+
+      # Ollama (on your separate server)
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://192.168.1.100:11434}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
+
+      # OpenAI
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_CLIENT_ID: ${OPENAI_CLIENT_ID:-}
+      OPENAI_CLIENT_SECRET: ${OPENAI_CLIENT_SECRET:-}
+      OPENAI_REDIRECT_URI: ${OPENAI_REDIRECT_URI:-http://localhost:3100/auth/openai/callback}
+
+      # OpenRouter (optional)
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+
+      # Metadata extraction
+      METADATA_LLM_PROVIDER: ${METADATA_LLM_PROVIDER:-ollama}
+      METADATA_LLM_MODEL: ${METADATA_LLM_MODEL:-llama3.2}
+
+      # Extensions
+      ENABLED_EXTENSIONS: ${ENABLED_EXTENSIONS:-household-knowledge,home-maintenance,family-calendar,meal-planning,professional-crm,job-hunt-pipeline}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
