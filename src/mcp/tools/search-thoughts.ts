@@ -36,7 +36,7 @@ export function registerSearchThoughts(
         const result = await client.query(
           `SELECT * FROM match_thoughts($1, $2, $3, $4, $5, $6)`,
           [
-            `[${queryEmbedding.embedding.join(',')}]`,
+            `{${queryEmbedding.embedding.join(',')}}`,
             queryEmbedding.dim,
             userId,
             threshold ?? 0.7,

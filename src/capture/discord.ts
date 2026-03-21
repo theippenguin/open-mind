@@ -69,7 +69,7 @@ export function createRouter(
          RETURNING id`,
         [
           content,
-          embeddingData ? `[${embeddingData.embedding.join(',')}]` : null,
+          embeddingData ? `{${embeddingData.embedding.join(',')}}` : null,
           embeddingData?.dim ?? null,
           embeddingData?.model ?? null,
           JSON.stringify(discordMeta),
