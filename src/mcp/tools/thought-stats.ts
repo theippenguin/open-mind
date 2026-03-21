@@ -41,6 +41,13 @@ export function registerThoughtStats(
         }
       }
 
+      if (s.by_agent && Object.keys(s.by_agent).length > 0) {
+        text += `\nBy agent:\n`;
+        for (const [agent, count] of Object.entries(s.by_agent)) {
+          text += `  ${agent}: ${count}\n`;
+        }
+      }
+
       if (s.top_topics && s.top_topics.length > 0) {
         text += `\nTop topics: ${s.top_topics.join(', ')}\n`;
       }

@@ -4,10 +4,11 @@ description: >
   Persistent personal knowledge base powered by semantic search. Capture thoughts,
   ideas, tasks, and observations — then find them later by meaning, not keywords.
   Includes extensions for household knowledge, home maintenance, family calendar,
-  meal planning, professional CRM, and job hunt tracking. Use this skill whenever
-  the user wants to remember something, recall information, track contacts, plan
-  meals, manage home maintenance, or search their personal knowledge base.
-version: 1.0.0
+  meal planning, professional CRM, and job hunt tracking. Supports multi-agent
+  memory with per-agent scoping. Use this skill whenever the user wants to remember
+  something, recall information, track contacts, plan meals, manage home maintenance,
+  or search their personal knowledge base.
+version: 1.1.0
 license: MIT
 metadata:
   author: theippenguin
@@ -37,6 +38,37 @@ using `curl` or equivalent. All requests require the API key as a Bearer token.
 The API key is stored in the environment variable `OPEN_MIND_API_KEY`. If not available,
 ask the user for it.
 
+## Multi-Agent Memory
+
+Open Mind supports multiple agents storing and retrieving memories in the same knowledge base.
+Each thought is tagged with the name of the agent that stored it.
+
+### Your Identity
+
+**You are Jarvis — the supervisor agent.** Your agent name is `jarvis`.
+
+- When capturing thoughts, always pass `"agent_name": "jarvis"`.
+- When searching, default to `"agent_name": "all"` so you can see everything across all agents.
+- You oversee all sub-agents. Use `list_agents` to see who is active and what they've been working on.
+- When reporting to the user, include which agent stored each piece of information.
+
+### Sub-Agent Template
+
+When configuring a sub-agent to use Open Mind, tell it:
+
+- Always pass `"agent_name": "YOUR_AGENT_NAME"` when capturing thoughts.
+- When searching, omit `agent_name` or pass your own name to see only your memories.
+- If you need broader context, use `"agent_name": "all"` to search across all agents,
+  or pass a specific agent name to search that agent's memories.
+
+### Agent Name Filter
+
+The `agent_name` parameter works on `capture_thought`, `search_thoughts`, and `list_thoughts`:
+
+- **Omitted or your own name:** Only your memories (default for sub-agents, keeps context focused)
+- **`"all"`:** Search/list across all agents (default for Jarvis as supervisor)
+- **Specific name (e.g. `"research-bot"`):** Only that agent's memories
+
 ## API Reference
 
 ### Capture a Thought
@@ -53,7 +85,8 @@ curl -X POST http://192.168.0.50:3100/api/capture \
   -d '{
     "content": "The kitchen is painted Benjamin Moore Cloud White",
     "source": "openclaw",
-    "thought_type": "observation"
+    "thought_type": "observation",
+    "agent_name": "jarvis"
   }'
 ```
 
@@ -61,6 +94,7 @@ curl -X POST http://192.168.0.50:3100/api/capture \
 - `content` (required) — The thought text. Be descriptive; this gets embedded for semantic search.
 - `source` (optional) — Set to `"openclaw"`. Default: `"api"`.
 - `thought_type` (optional) — One of: `note`, `idea`, `task`, `question`, `observation`, `reference`.
+- `agent_name` (optional) — Name of the agent storing this. Default: `"jarvis"`.
 
 **Response:** `{"id": "uuid", "status": "captured"}`
 
@@ -78,8 +112,8 @@ curl -X POST http://192.168.0.50:3100/api/capture/batch \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $OPEN_MIND_API_KEY" \
   -d '[
-    {"content": "First thought", "source": "openclaw"},
-    {"content": "Second thought", "source": "openclaw"}
+    {"content": "First thought", "source": "openclaw", "agent_name": "jarvis"},
+    {"content": "Second thought", "source": "openclaw", "agent_name": "jarvis"}
   ]'
 ```
 
@@ -104,7 +138,8 @@ curl -X POST http://192.168.0.50:3100/mcp \
       "arguments": {
         "query": "paint colors",
         "limit": 10,
-        "threshold": 0.7
+        "threshold": 0.7,
+        "agent_name": "all"
       }
     }
   }'
@@ -116,14 +151,16 @@ curl -X POST http://192.168.0.50:3100/mcp \
 - `threshold` (optional) — Similarity 0-1. Default: 0.7. Lower = more results, less precise.
 - `thought_type` (optional) — Filter by type.
 - `topic` (optional) — Filter by topic keyword.
+- `agent_name` (optional) — Filter by agent. `"all"` for cross-agent search. Omit for own memories only.
 
 **Tips:**
 - Semantic search finds meaning, not keywords. "career changes" will match "thinking about leaving my job".
 - If the first search returns nothing, retry with threshold 0.5 or rephrase.
+- As Jarvis, default to `agent_name: "all"` to see the full picture.
 
 ### List Thoughts (via MCP)
 
-**When to use:** Browse recent thoughts chronologically, or filter by date/type.
+**When to use:** Browse recent thoughts chronologically, or filter by date/type/agent.
 
 ```bash
 curl -X POST http://192.168.0.50:3100/mcp \
@@ -137,7 +174,7 @@ curl -X POST http://192.168.0.50:3100/mcp \
       "name": "list_thoughts",
       "arguments": {
         "limit": 20,
-        "thought_type": "note"
+        "agent_name": "all"
       }
     }
   }'
@@ -150,10 +187,30 @@ curl -X POST http://192.168.0.50:3100/mcp \
 - `source` (optional) — Filter by source.
 - `since` (optional) — ISO date, thoughts after this date.
 - `until` (optional) — ISO date, thoughts before this date.
+- `agent_name` (optional) — Filter by agent. `"all"` for all agents.
+
+### List Agents (via MCP)
+
+**When to use:** See which agents have stored memories, how many thoughts each has, and when they were last active.
+
+```bash
+curl -X POST http://192.168.0.50:3100/mcp \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $OPEN_MIND_API_KEY" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "list_agents",
+      "arguments": {}
+    }
+  }'
+```
 
 ### Thought Stats (via MCP)
 
-**When to use:** "How many thoughts do I have?", "What topics come up most?"
+**When to use:** "How many thoughts do I have?", "What topics come up most?", "Which agents are most active?"
 
 ```bash
 curl -X POST http://192.168.0.50:3100/mcp \
@@ -292,3 +349,7 @@ Use when the user is tracking job applications, interviews, or career opportunit
 
 6. **Always confirm:** After capturing or modifying data, confirm to the user what was done.
    "Saved to your knowledge base: the kitchen is painted Benjamin Moore Cloud White."
+
+7. **Agent awareness:** As Jarvis, you see all agent memories by default. When presenting
+   information from sub-agents, mention which agent stored it so the user knows the source.
+   Use `list_agents` when the user asks what their agents have been up to.

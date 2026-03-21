@@ -89,7 +89,7 @@ app.all('/mcp', authMiddleware, async (req: AuthenticatedRequest, res) => {
 // Direct capture API (for webhooks)
 // ============================================================
 app.post('/api/capture', authMiddleware, async (req: AuthenticatedRequest, res) => {
-  const { content, source, thought_type } = req.body;
+  const { content, source, thought_type, agent_name } = req.body;
   if (!content) {
     res.status(400).json({ error: 'content is required' });
     return;
@@ -107,11 +107,11 @@ app.post('/api/capture', authMiddleware, async (req: AuthenticatedRequest, res) 
 
     const pool = getPool(config.databaseUrl);
     const result = await pool.query(
-      `INSERT INTO thoughts (user_id, content, embedding, embedding_dim, embedding_model, source, thought_type, is_processed)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, false)
+      `INSERT INTO thoughts (user_id, content, embedding, embedding_dim, embedding_model, source, thought_type, agent_name, is_processed)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false)
        RETURNING id`,
       [userId, content, embeddingData ? `{${embeddingData.embedding.join(',')}}` : null,
-       embeddingData?.dim, embeddingData?.model, source ?? 'api', thought_type ?? null]
+       embeddingData?.dim, embeddingData?.model, source ?? 'api', thought_type ?? null, agent_name ?? 'jarvis']
     );
 
     const thoughtId = result.rows[0].id;

@@ -18,8 +18,9 @@ export function registerSearchThoughts(
       threshold: z.number().min(0).max(1).optional().describe('Similarity threshold 0-1 (default 0.7)'),
       thought_type: z.string().optional().describe('Filter by type: note, idea, task, question, observation, reference'),
       topic: z.string().optional().describe('Filter by topic keyword'),
+      agent_name: z.string().optional().describe('Filter by agent name. Use "all" to search all agents. Omit to search only your own memories.'),
     },
-    async ({ query, limit, threshold, thought_type, topic }) => {
+    async ({ query, limit, threshold, thought_type, topic, agent_name }) => {
       const userId = getUserId();
 
       // Generate query embedding
@@ -31,10 +32,13 @@ export function registerSearchThoughts(
         metadataFilter = { topics: [topic] };
       }
 
+      // Resolve agent filter: undefined = no filter (caller's skill should set default), "all" = no filter, otherwise filter by name
+      const agentFilter = agent_name === 'all' ? null : (agent_name ?? null);
+
       // Search
       const results = await withUserContext(databaseUrl, userId, async (client) => {
         const result = await client.query(
-          `SELECT * FROM match_thoughts($1, $2, $3, $4, $5, $6)`,
+          `SELECT * FROM match_thoughts($1, $2, $3, $4, $5, $6, $7)`,
           [
             `{${queryEmbedding.embedding.join(',')}}`,
             queryEmbedding.dim,
@@ -42,6 +46,7 @@ export function registerSearchThoughts(
             threshold ?? 0.7,
             limit ?? 10,
             metadataFilter ? JSON.stringify(metadataFilter) : null,
+            agentFilter,
           ]
         );
         return result.rows;
@@ -62,7 +67,8 @@ export function registerSearchThoughts(
         const meta = typeof r.metadata === 'string' ? JSON.parse(r.metadata) : r.metadata;
         const topics = meta?.topics?.length ? ` [${meta.topics.join(', ')}]` : '';
         const sim = (r.similarity * 100).toFixed(1);
-        return `${i + 1}. [${sim}% match] ${r.content}\n   Type: ${r.thought_type ?? 'unknown'} | Source: ${r.source} | ${new Date(r.created_at).toLocaleDateString()}${topics}`;
+        const agent = r.agent_name ? ` | Agent: ${r.agent_name}` : '';
+        return `${i + 1}. [${sim}% match] ${r.content}\n   Type: ${r.thought_type ?? 'unknown'} | Source: ${r.source}${agent} | ${new Date(r.created_at).toLocaleDateString()}${topics}`;
       }).join('\n\n');
 
       return {

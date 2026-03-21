@@ -18,8 +18,9 @@ export function registerCaptureThought(
       content: z.string().describe('The thought content to capture'),
       source: z.string().optional().describe('Where this thought came from (mcp, slack, discord, api)'),
       thought_type: z.enum(['note', 'idea', 'task', 'question', 'observation', 'reference']).optional().describe('Type classification'),
+      agent_name: z.string().optional().describe('Name of the agent storing this thought (e.g. "jarvis", "research-bot"). Defaults to "jarvis".'),
     },
-    async ({ content, source, thought_type }) => {
+    async ({ content, source, thought_type, agent_name }) => {
       const userId = getUserId();
 
       // Step 1: Generate embedding
@@ -33,8 +34,8 @@ export function registerCaptureThought(
       // Step 2: Insert thought
       const thoughtId = await withUserContext(databaseUrl, userId, async (client) => {
         const result = await client.query(
-          `INSERT INTO thoughts (user_id, content, embedding, embedding_dim, embedding_model, source, thought_type, is_processed)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, false)
+          `INSERT INTO thoughts (user_id, content, embedding, embedding_dim, embedding_model, source, thought_type, agent_name, is_processed)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false)
            RETURNING id`,
           [
             userId,
@@ -44,6 +45,7 @@ export function registerCaptureThought(
             embeddingData?.model ?? null,
             source ?? 'mcp',
             thought_type ?? null,
+            agent_name ?? 'jarvis',
           ]
         );
         return result.rows[0].id as string;

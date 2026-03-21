@@ -5,6 +5,7 @@ import { registerCaptureThought } from './tools/capture-thought.js';
 import { registerSearchThoughts } from './tools/search-thoughts.js';
 import { registerListThoughts } from './tools/list-thoughts.js';
 import { registerThoughtStats } from './tools/thought-stats.js';
+import { registerListAgents } from './tools/list-agents.js';
 
 export function createMcpServer(
   databaseUrl: string,
@@ -23,6 +24,7 @@ export function createMcpServer(
   registerSearchThoughts(server, databaseUrl, embeddingProvider, getUserId);
   registerListThoughts(server, databaseUrl, getUserId);
   registerThoughtStats(server, databaseUrl, getUserId);
+  registerListAgents(server, databaseUrl, getUserId);
 
   // Register extension tools
   for (const ext of enabledExtensions) {
