@@ -110,7 +110,7 @@ app.post('/api/capture', authMiddleware, async (req: AuthenticatedRequest, res) 
       `INSERT INTO thoughts (user_id, content, embedding, embedding_dim, embedding_model, source, thought_type, is_processed)
        VALUES ($1, $2, $3, $4, $5, $6, $7, false)
        RETURNING id`,
-      [userId, content, embeddingData ? JSON.stringify(embeddingData.embedding) : null,
+      [userId, content, embeddingData ? `[${embeddingData.embedding.join(',')}]` : null,
        embeddingData?.dim, embeddingData?.model, source ?? 'api', thought_type ?? null]
     );
 

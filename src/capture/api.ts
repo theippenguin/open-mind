@@ -60,7 +60,7 @@ export function createRouter(
            RETURNING id`,
           [
             thought.content,
-            embeddingData ? JSON.stringify(embeddingData.embedding) : null,
+            embeddingData ? `[${embeddingData.embedding.join(',')}]` : null,
             embeddingData?.dim ?? null,
             embeddingData?.model ?? null,
             thought.source ?? 'api',
