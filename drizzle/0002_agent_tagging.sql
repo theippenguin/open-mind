@@ -5,7 +5,14 @@ ALTER TABLE thoughts ADD COLUMN IF NOT EXISTS agent_name TEXT DEFAULT 'jarvis';
 
 CREATE INDEX IF NOT EXISTS idx_thoughts_agent_name ON thoughts (user_id, agent_name, created_at DESC);
 
--- Update match_thoughts to return agent_name
+-- Drop the old 6-parameter overload from 0000_initial_schema.sql.
+-- CREATE OR REPLACE only replaces functions with the exact same signature;
+-- adding the 7th parameter (filter_agent_name) created a second overload
+-- instead of replacing the original, causing PG ambiguity errors when
+-- node-postgres passes untyped parameters.
+DROP FUNCTION IF EXISTS match_thoughts(double precision[], INTEGER, UUID, FLOAT, INTEGER, JSONB);
+
+-- Update match_thoughts to return agent_name (7-parameter version)
 CREATE OR REPLACE FUNCTION match_thoughts(
   query_embedding double precision[],
   query_dim INTEGER,
